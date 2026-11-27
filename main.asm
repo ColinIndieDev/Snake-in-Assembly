@@ -7,6 +7,8 @@ section .bss
     last_time       resd 1
     timer_accum     resd 1
 
+    random_state    resd 1
+
     snake_body      resd 100
 
 section .data
@@ -106,8 +108,19 @@ delay_frame:
     ret
 
 gen_rand_num:
-    rdrand eax
-    jnc gen_rand_num     
+    mov eax, [random_state]
+    mov edx, eax
+    shl eax, 13
+    xor edx, eax
+    mov eax, edx
+    shr eax, 17
+    xor edx, eax
+    mov eax, edx
+    shl eax, 5
+    xor edx, eax
+    mov [random_state], edx
+
+    mov eax, edx
     xor edx, edx
     mov ecx, [map_size]
     sub ecx, 2
@@ -152,27 +165,28 @@ get_time_ms:
 init_timer:
     call get_time_ms
     mov [last_time], eax
+    mov [random_state], eax
     mov dword[timer_accum], 0
     ret
 
 init_snake:
-    mov [snake_len], 3
+    mov dword[snake_len], 3
     ; Tail
-    mov [snake_body], 5
-    mov [snake_body + 4], 5
+    mov dword[snake_body], 5
+    mov dword[snake_body + 4], 5
     ; Body
-    mov [snake_body + 8], 6
-    mov [snake_body + 12], 5
+    mov dword[snake_body + 8], 6
+    mov dword[snake_body + 12], 5
     ; Head
-    mov [snake_body + 16], 7
-    mov [snake_body + 20], 5
-    mov [snake_x], 7
-    mov [snake_y], 5
+    mov dword[snake_body + 16], 7
+    mov dword[snake_body + 20], 5
+    mov dword[snake_x], 7
+    mov dword[snake_y], 5
     ret
 
 update_snake:   
     mov ecx, 0
-    mov edx, [snake_len]
+    mov edx, dword[snake_len]
     dec edx
 _body_loop:
     cmp ecx, edx
@@ -212,16 +226,16 @@ _is_snake_body_found:
     ret
 
 grow_snake:
-    inc [snake_len]
-    mov esi, [snake_len]
+    inc dword[snake_len]
+    mov esi, dword[snake_len]
     dec esi
     shl esi, 3
-    mov eax, [apple_x]
-    mov ebx, [apple_y]
-    mov [snake_body + esi], eax
-    mov [snake_body + esi + 4], ebx
-    mov [snake_x], eax
-    mov [snake_y], ebx
+    mov eax, dword[apple_x]
+    mov ebx, dword[apple_y]
+    mov dword[snake_body + esi], eax
+    mov dword[snake_body + esi + 4], ebx
+    mov dword[snake_x], eax
+    mov dword[snake_y], ebx
     ret
     
 draw_bg:
@@ -237,9 +251,9 @@ draw_border:
     ret
 
 draw_snake:
-    cmp esi, [snake_x]
+    cmp esi, dword[snake_x]
     jne _draw_snake_body
-    cmp edi, [snake_y]
+    cmp edi, dword[snake_y]
     jne _draw_snake_body
     mov ecx, snake_head
     mov edx, 1
@@ -277,24 +291,24 @@ _start:
 game_loop:
     ; Update snake movement
     call get_time_ms
-    mov ebx, [last_time]
-    mov [last_time], eax
+    mov ebx, dword[last_time]
+    mov dword[last_time], eax
     sub eax, ebx
-    mov ecx, [timer_accum]
+    mov ecx, dword[timer_accum]
     add ecx, eax
-    mov [timer_accum], ecx
-    mov ecx, [timer_accum]
-    cmp ecx, [move_cooldown]
+    mov dword[timer_accum], ecx
+    mov ecx, dword[timer_accum]
+    cmp ecx, dword[move_cooldown]
     jl no_snake_move
     
     ; Check apple snake collision
-    mov eax, [snake_x]
-    add eax, [dir_x]
-    cmp eax, [apple_x]
+    mov eax, dword[snake_x]
+    add eax, dword[dir_x]
+    cmp eax, dword[apple_x]
     jne no_apple_snake_collision
-    mov eax, [snake_y]
-    add eax, [dir_y]
-    cmp eax, [apple_y]
+    mov eax, dword[snake_y]
+    add eax, dword[dir_y]
+    cmp eax, dword[apple_y]
     jne no_apple_snake_collision
     call grow_snake
     call gen_rand_apple_pos
@@ -303,68 +317,68 @@ no_apple_snake_collision:
 
     ; Move snake
     call update_snake
-    mov eax, [snake_x]
-    mov ebx, [snake_y]
-    add eax, [dir_x]
-    add ebx, [dir_y]
-    mov [snake_x], eax
-    mov [snake_y], ebx
-    sub ecx, [move_cooldown]
-    mov [timer_accum], ecx
+    mov eax, dword[snake_x]
+    mov ebx, dword[snake_y]
+    add eax, dword[dir_x]
+    add ebx, dword[dir_y]
+    mov dword[snake_x], eax
+    mov dword[snake_y], ebx
+    sub ecx, dword[move_cooldown]
+    mov dword[timer_accum], ecx
 
     ; Keep snake inside map 
-    mov eax, [snake_x]
+    mov eax, dword[snake_x]
     cmp eax, 0
     jne not_left
-    mov eax, [map_size]
-    mov [snake_x], eax
-    sub [snake_x], 2
+    mov eax, dword[map_size]
+    mov dword[snake_x], eax
+    sub dword[snake_x], 2
 not_left:
-    mov eax, [snake_x]
-    mov ebx, [map_size]
+    mov eax, dword[snake_x]
+    mov ebx, dword[map_size]
     dec ebx
     cmp eax, ebx
     jne not_right
-    mov [snake_x], 1
+    mov dword[snake_x], 1
 not_right:
-    mov eax, [snake_y]
+    mov eax, dword[snake_y]
     cmp eax, 0
     jne not_up
-    mov eax, [map_size]
-    mov [snake_y], eax
-    sub [snake_y], 2
+    mov eax, dword[map_size]
+    mov dword[snake_y], eax
+    sub dword[snake_y], 2
 not_up:
-    mov eax, [snake_y]
-    mov ebx, [map_size]
+    mov eax, dword[snake_y]
+    mov ebx, dword[map_size]
     dec ebx
     cmp eax, ebx 
     jne not_down
-    mov [snake_y], 1 
+    mov dword[snake_y], 1 
 not_down:
 
     ; Apply new position to snake_body too
-    mov esi, [snake_len]
+    mov esi, dword[snake_len]
     dec esi
     shl esi, 3
-    mov eax, [snake_x]
-    mov ebx, [snake_y]
-    mov [snake_body + esi], eax
-    mov [snake_body + esi + 4], ebx
+    mov eax, dword[snake_x]
+    mov ebx, dword[snake_y]
+    mov dword[snake_body + esi], eax
+    mov dword[snake_body + esi + 4], ebx
 no_snake_move:
 
     ; Read input
     mov ecx, input_buffer
     mov edx, 1
     call read
-    mov al, [input_buffer]
+    mov al, byte[input_buffer]
     ; ESC
-    mov bl, [key_esc]
+    mov bl, byte[key_esc]
     cmp al, bl
     je terminate
     ; W, A, S, D
     cmp al, "w"
     jne w_not_pressed
-    cmp [dir_y], 1
+    cmp dword[dir_y], 1
     je w_not_pressed
     mov dword[dir_x], 0
     mov dword[dir_y], -1
@@ -372,7 +386,7 @@ no_snake_move:
 w_not_pressed:
     cmp al, "a"
     jne a_not_pressed
-    cmp [dir_x], 1
+    cmp dword[dir_x], 1
     je a_not_pressed
     mov dword[dir_x], -1
     mov dword[dir_y], 0
@@ -380,7 +394,7 @@ w_not_pressed:
 a_not_pressed:
     cmp al, "s"
     jne s_not_pressed
-    cmp [dir_y], -1
+    cmp dword[dir_y], -1
     je s_not_pressed
     mov dword[dir_x], 0
     mov dword[dir_y], 1
@@ -388,7 +402,7 @@ a_not_pressed:
 s_not_pressed:
     cmp al, "d"
     jne no_movement
-    cmp [dir_x], -1
+    cmp dword[dir_x], -1
     je no_movement
     mov dword[dir_x], 1
     mov dword[dir_y], 0
@@ -409,9 +423,9 @@ draw_col:
     call draw_snake
     jmp next_tile
 check_apple:
-    cmp esi, [apple_x]
+    cmp esi, dword[apple_x]
     jne draw_default
-    cmp edi, [apple_y]
+    cmp edi, dword[apple_y]
     jne draw_default
     call draw_apple
     jmp next_tile
@@ -420,7 +434,7 @@ draw_default:
     je _draw_border
     cmp edi, 0 
     je _draw_border
-    mov eax, [map_size]
+    mov eax, dword[map_size]
     dec eax
     cmp esi, eax
     je _draw_border
@@ -432,13 +446,13 @@ _draw_border:
     call draw_border
 next_tile:
     inc esi
-    cmp esi, [map_size]
+    cmp esi, dword[map_size]
     jne draw_col
     mov ecx, endl
     mov edx, 1
     call print
     inc edi
-    cmp edi, [map_size]
+    cmp edi, dword[map_size]
     jne draw_row
 
     call delay_frame
